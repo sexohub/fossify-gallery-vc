@@ -86,7 +86,7 @@ jobs:
           ls -lh artifacts
 
       - name: Upload signed APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fossify-gallery-vc-apks-${{ github.run_number }}
           path: artifacts/*.apk
