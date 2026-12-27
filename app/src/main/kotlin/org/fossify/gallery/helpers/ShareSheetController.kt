@@ -556,11 +556,11 @@ class ShareSheetController(
     }
 
     private fun updatePreviewSelectionBadge(pageView: View, path: String) {
-        val check = pageView.findViewById<FrameLayout>(R.id.share_preview_check)
+        val circle = pageView.findViewById<FrameLayout>(R.id.share_preview_check_circle)
         val icon = pageView.findViewById<ImageView>(R.id.share_preview_check_icon)
         val isSelected = selectedPaths.contains(path)
         val strokeWidth = (CHECK_STROKE_DP * activity.resources.displayMetrics.density).toInt()
-        check.background = GradientDrawable().apply {
+        circle.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             if (isSelected) {
                 setColor(primaryColor)
