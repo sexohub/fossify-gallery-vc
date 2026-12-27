@@ -293,7 +293,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     }
 
     override fun onBackPressedCompat(): Boolean {
-        if (mShareSheetHost.dismiss()) {
+        if (mShareSheetHost.onBackPressed()) {
             return true
         }
         return super.onBackPressedCompat()
@@ -419,7 +419,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             recycleShareVelocityTracker()
             return false
         }
-        val controller = mShareSheetHost.beginDrag(arrayListOf(path))
+        val controller = mShareSheetHost.beginDrag(getShareMediaPaths(path), arrayListOf(path), path)
         if (controller == null) {
             mShareDragCandidate = false
             recycleShareVelocityTracker()
@@ -498,12 +498,25 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         mShareVelocityTracker = null
     }
 
+    private fun getShareMediaPaths(currentPath: String): ArrayList<String> {
+        val paths = ArrayList<String>(mMediaFiles.size + 1)
+        mMediaFiles.forEach { medium ->
+            if (medium.path.isNotEmpty() && !paths.contains(medium.path)) {
+                paths.add(medium.path)
+            }
+        }
+        if (!paths.contains(currentPath)) {
+            paths.add(currentPath)
+        }
+        return paths
+    }
+
     private fun shareCurrentMedium() {
         val path = getCurrentPath()
         if (path.isEmpty()) {
             return
         }
-        mShareSheetHost.show(arrayListOf(path))
+        mShareSheetHost.show(getShareMediaPaths(path), arrayListOf(path), path)
     }
 
     override fun onDestroy() {

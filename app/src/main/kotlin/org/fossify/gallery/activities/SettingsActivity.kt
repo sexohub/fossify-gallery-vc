@@ -53,6 +53,7 @@ class SettingsActivity : SimpleActivity() {
 
     private fun setupSettingItems() {
         setupCustomizeColors()
+        setupPrivacyProtection()
         setupUseEnglish()
         setupLanguage()
         setupChangeDateTimeFormat()
@@ -113,6 +114,7 @@ class SettingsActivity : SimpleActivity() {
 
         arrayOf(
             binding.settingsColorCustomizationSectionLabel,
+            binding.settingsPrivacyProtectionLabel,
             binding.settingsGeneralSettingsLabel,
             binding.settingsVideosLabel,
             binding.settingsThumbnailsLabel,
@@ -147,6 +149,19 @@ class SettingsActivity : SimpleActivity() {
     private fun setupCustomizeColors() {
         binding.settingsColorCustomizationHolder.setOnClickListener {
             startCustomizationActivity()
+        }
+    }
+
+    private fun setupPrivacyProtection() {
+        binding.settingsShareWithoutLocation.isChecked = config.shareStripLocation
+        binding.settingsShareWithoutLocationHolder.setOnClickListener {
+            binding.settingsShareWithoutLocation.toggle()
+            config.shareStripLocation = binding.settingsShareWithoutLocation.isChecked
+        }
+        binding.settingsShareWithoutMetadata.isChecked = config.shareStripMetadata
+        binding.settingsShareWithoutMetadataHolder.setOnClickListener {
+            binding.settingsShareWithoutMetadata.toggle()
+            config.shareStripMetadata = binding.settingsShareWithoutMetadata.isChecked
         }
     }
 
@@ -910,6 +925,8 @@ class SettingsActivity : SimpleActivity() {
                 put(WAS_USE_ENGLISH_TOGGLED, config.wasUseEnglishToggled)
                 put(WIDGET_BG_COLOR, config.widgetBgColor)
                 put(WIDGET_TEXT_COLOR, config.widgetTextColor)
+                put(SHARE_STRIP_LOCATION, config.shareStripLocation)
+                put(SHARE_STRIP_METADATA, config.shareStripMetadata)
                 put(DATE_FORMAT, config.dateFormat)
                 put(USE_24_HOUR_FORMAT, config.use24HourFormat)
                 put(INCLUDED_FOLDERS, TextUtils.join(",", config.includedFolders))
@@ -1056,6 +1073,8 @@ class SettingsActivity : SimpleActivity() {
                 WAS_USE_ENGLISH_TOGGLED -> config.wasUseEnglishToggled = value.toBoolean()
                 WIDGET_BG_COLOR -> config.widgetBgColor = value.toInt()
                 WIDGET_TEXT_COLOR -> config.widgetTextColor = value.toInt()
+                SHARE_STRIP_LOCATION -> config.shareStripLocation = value.toBoolean()
+                SHARE_STRIP_METADATA -> config.shareStripMetadata = value.toBoolean()
                 DATE_FORMAT -> config.dateFormat = value.toString()
                 USE_24_HOUR_FORMAT -> config.use24HourFormat = value.toBoolean()
                 INCLUDED_FOLDERS -> config.addIncludedFolders(value.toStringSet())

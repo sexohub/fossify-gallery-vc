@@ -30,6 +30,7 @@
     <dimen name="directory_picker_dialog_min_height">180dp</dimen>
     <dimen name="smaller_icon_size">36dp</dimen>
     <dimen name="share_preview_corner_radius">16dp</dimen>
+    <dimen name="share_preview_page_margin">8dp</dimen>
     <dimen name="share_target_icon_corner_radius">18dp</dimen>
     <dimen name="share_target_page_height">208dp</dimen>
     <dimen name="share_dot_size">6dp</dimen>

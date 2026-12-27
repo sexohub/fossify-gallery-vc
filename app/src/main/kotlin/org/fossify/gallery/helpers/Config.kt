@@ -22,6 +22,14 @@ class Config(context: Context) : BaseConfig(context) {
         fun newInstance(context: Context) = Config(context)
     }
 
+    var shareStripLocation: Boolean
+        get() = prefs.getBoolean(SHARE_STRIP_LOCATION, true)
+        set(stripLocation) = prefs.edit().putBoolean(SHARE_STRIP_LOCATION, stripLocation).apply()
+
+    var shareStripMetadata: Boolean
+        get() = prefs.getBoolean(SHARE_STRIP_METADATA, true)
+        set(stripMetadata) = prefs.edit().putBoolean(SHARE_STRIP_METADATA, stripMetadata).apply()
+
     fun ensurePitchBlackDefaultTheme() {
         if (!prefs.contains(IS_USING_SYSTEM_THEME)) {
             isSystemThemeEnabled = false

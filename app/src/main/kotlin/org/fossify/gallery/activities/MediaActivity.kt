@@ -311,7 +311,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        if (mShareSheetHost.dismiss()) {
+        if (mShareSheetHost.onBackPressed()) {
             return true
         }
         return if (binding.mediaMenu.isSearchOpen) {
@@ -331,7 +331,18 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             return
         }
         hideKeyboard()
-        mShareSheetHost.show(paths)
+        val items = ArrayList<String>()
+        mMedia.forEach { item ->
+            if (item is Medium && item.path.isNotEmpty()) {
+                items.add(item.path)
+            }
+        }
+        paths.forEach { path ->
+            if (!items.contains(path)) {
+                items.add(path)
+            }
+        }
+        mShareSheetHost.show(items, paths, paths.firstOrNull())
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {

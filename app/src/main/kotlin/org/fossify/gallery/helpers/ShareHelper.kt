@@ -18,9 +18,17 @@ import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.BuildConfig
+import org.fossify.gallery.R
 import org.fossify.gallery.models.ShareTarget
 
+@Suppress("TooManyFunctions")
 object ShareHelper {
+    private data class PreparedShare(
+        val uris: ArrayList<Uri>,
+        val mimeType: String,
+        val hasUnsupportedItems: Boolean
+    )
+
     fun getShareMimeType(paths: List<String>): String {
         val mimeType = if (paths.size == 1) {
             paths.first().getMimeType()
@@ -92,59 +100,194 @@ object ShareHelper {
     }
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    fun shareWithTarget(activity: Activity, paths: List<String>, target: ShareTarget) {
+    fun shareWithTarget(
+        activity: Activity,
+        paths: List<String>,
+        target: ShareTarget,
+        stripLocation: Boolean,
+        stripMetadata: Boolean,
+        onFinished: (Boolean) -> Unit
+    ) {
+        share(
+            activity = activity,
+            paths = paths,
+            target = target,
+            stripLocation = stripLocation,
+            stripMetadata = stripMetadata,
+            onFinished = onFinished
+        )
+    }
+
+    fun shareWithChooser(
+        activity: Activity,
+        paths: List<String>,
+        stripLocation: Boolean,
+        stripMetadata: Boolean,
+        onFinished: (Boolean) -> Unit
+    ) {
+        share(
+            activity = activity,
+            paths = paths,
+            target = null,
+            stripLocation = stripLocation,
+            stripMetadata = stripMetadata,
+            onFinished = onFinished
+        )
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun share(
+        activity: Activity,
+        paths: List<String>,
+        target: ShareTarget?,
+        stripLocation: Boolean,
+        stripMetadata: Boolean,
+        onFinished: (Boolean) -> Unit
+    ) {
         ensureBackgroundThread {
-            val uris = ArrayList<Uri>()
-            for (path in paths) {
-                val uri = activity.getFinalUriFromPath(path, BuildConfig.APPLICATION_ID)
-                    ?: return@ensureBackgroundThread
-                uris.add(uri)
-            }
-            if (uris.isEmpty()) {
-                return@ensureBackgroundThread
-            }
-
-            val isMultiple = uris.size > 1
-            val mimeType = if (isMultiple) {
-                paths.getMimeType()
-            } else {
-                activity.getUriMimeType(paths.first(), uris.first())
-            }.normalizeMimeTypeForSharing()
-
-            val intent = Intent().apply {
-                action = if (isMultiple) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND
-                type = mimeType
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (isMultiple) {
-                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                } else {
-                    putExtra(Intent.EXTRA_STREAM, uris.first())
-                }
-                setComponent(ComponentName(target.packageName, target.activityName))
-                clipData = ClipData.newUri(activity.contentResolver, "media", uris.first()).apply {
-                    for (i in 1 until uris.size) {
-                        addItem(ClipData.Item(uris[i]))
-                    }
-                }
-            }
-
-            for (uri in uris) {
-                try {
-                    activity.grantUriPermission("android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    activity.grantUriPermission(target.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (ignored: SecurityException) {
-                }
+            val prepared = try {
+                prepareShare(activity, paths, stripLocation, stripMetadata)
+            } catch (e: Exception) {
+                null
             }
 
             activity.runOnUiThread {
-                try {
-                    activity.startActivity(intent)
-                } catch (e: ActivityNotFoundException) {
-                    activity.toast(org.fossify.commons.R.string.no_app_found)
-                } catch (e: RuntimeException) {
-                    activity.showErrorToast(e)
+                if (prepared == null || prepared.uris.isEmpty()) {
+                    activity.toast(R.string.share_privacy_prepare_failed)
+                    onFinished(false)
+                    return@runOnUiThread
+                }
+
+                if (prepared.hasUnsupportedItems) {
+                    activity.toast(R.string.share_privacy_unsupported_warning)
+                }
+                val launched = launchPreparedShare(activity, prepared, target)
+                onFinished(launched)
+            }
+        }
+    }
+
+    private fun prepareShare(
+        activity: Activity,
+        paths: List<String>,
+        stripLocation: Boolean,
+        stripMetadata: Boolean
+    ): PreparedShare? {
+        if (paths.isEmpty()) {
+            return null
+        }
+
+        val files = PrivacyShareSanitizer.prepareFiles(
+            context = activity,
+            paths = paths,
+            stripLocation = stripLocation,
+            stripMetadata = stripMetadata
+        )
+        val uris = ArrayList<Uri>(files.size)
+        var hasUnsupportedItems = false
+        for (item in files) {
+            val uri = activity.getFinalUriFromPath(item.file.absolutePath, BuildConfig.APPLICATION_ID)
+                ?: return null
+            uris.add(uri)
+            if (!item.cleaned) {
+                hasUnsupportedItems = true
+            }
+        }
+        if (uris.isEmpty()) {
+            return null
+        }
+
+        val mimeType = if (uris.size > 1) {
+            paths.getMimeType()
+        } else {
+            activity.getUriMimeType(files.first().file.absolutePath, uris.first())
+        }.normalizeMimeTypeForSharing()
+
+        return PreparedShare(uris, mimeType, hasUnsupportedItems)
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun launchPreparedShare(
+        activity: Activity,
+        prepared: PreparedShare,
+        target: ShareTarget?
+    ): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) {
+            return false
+        }
+        val intent = buildShareIntent(activity, prepared, target)
+        grantUriPermissions(activity, prepared.uris, target)
+        return startShareIntent(activity, intent, target)
+    }
+
+    private fun buildShareIntent(
+        activity: Activity,
+        prepared: PreparedShare,
+        target: ShareTarget?
+    ): Intent {
+        val uris = prepared.uris
+        val isMultiple = uris.size > 1
+        return Intent().apply {
+            action = if (isMultiple) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND
+            type = prepared.mimeType
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (isMultiple) {
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            } else {
+                putExtra(Intent.EXTRA_STREAM, uris.first())
+            }
+            if (target != null) {
+                setComponent(ComponentName(target.packageName, target.activityName))
+            }
+            clipData = ClipData.newUri(activity.contentResolver, "media", uris.first()).apply {
+                for (i in 1 until uris.size) {
+                    addItem(ClipData.Item(uris[i]))
                 }
             }
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun grantUriPermissions(
+        activity: Activity,
+        uris: List<Uri>,
+        target: ShareTarget?
+    ) {
+        for (uri in uris) {
+            try {
+                activity.grantUriPermission("android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (target != null) {
+                    activity.grantUriPermission(
+                        target.packageName,
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            } catch (ignored: SecurityException) {
+            }
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun startShareIntent(
+        activity: Activity,
+        intent: Intent,
+        target: ShareTarget?
+    ): Boolean {
+        return try {
+            val launchIntent = if (target == null) {
+                Intent.createChooser(intent, null)
+            } else {
+                intent
+            }
+            activity.startActivity(launchIntent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            activity.toast(org.fossify.commons.R.string.no_app_found)
+            false
+        } catch (e: RuntimeException) {
+            activity.showErrorToast(e)
+            false
         }
     }
 }
