@@ -11,7 +11,6 @@ import android.provider.MediaStore
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
-import androidx.exifinterface.media.ExifInterface
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
@@ -66,11 +65,9 @@ import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.extensions.getCompressionFormatFromUri
 import org.fossify.gallery.extensions.openEditor
 import org.fossify.gallery.extensions.proposeNewFilePath
-import org.fossify.gallery.extensions.readExif
 import org.fossify.gallery.extensions.resolveUriScheme
 import org.fossify.gallery.extensions.showContentDescriptionOnLongClick
 import org.fossify.gallery.extensions.writeBitmapToCache
-import org.fossify.gallery.extensions.writeExif
 import org.fossify.gallery.helpers.ASPECT_RATIO_FOUR_THREE
 import org.fossify.gallery.helpers.ASPECT_RATIO_FREE
 import org.fossify.gallery.helpers.ASPECT_RATIO_ONE_ONE
@@ -118,7 +115,6 @@ class EditActivity : BaseCropActivity() {
     private var isEditingWithThirdParty = false
     private var isSharingBitmap = false
     private var wasDrawCanvasPositioned = false
-    private var oldExif: ExifInterface? = null
     private var filterInitialBitmap: Bitmap? = null
     private var originalUri: Uri? = null
     private val binding by viewBinding(ActivityEditBinding::inflate)
@@ -373,13 +369,8 @@ class EditActivity : BaseCropActivity() {
         }
     }
 
-    private fun setOldExif() {
-        oldExif = readExif(uri!!)
-    }
-
     private fun startSaveFlow(overwrite: Boolean) {
         overwriteRequested = overwrite
-        setOldExif()
         when {
             binding.cropImageView.isVisible() -> cropImage()
             binding.editorDrawCanvas.isVisible() -> saveDrawnImage()
@@ -400,8 +391,6 @@ class EditActivity : BaseCropActivity() {
             toast("${getString(R.string.image_editing_failed)}: ${error?.message}")
             return
         }
-
-        setOldExif()
 
         if (isSharingBitmap) {
             isSharingBitmap = false
@@ -944,7 +933,6 @@ class EditActivity : BaseCropActivity() {
             }
         }
 
-        writeExif(oldExif, file.toUri())
         setResult(RESULT_OK, intent)
         scanFinalPath(file.absolutePath)
     }
@@ -977,7 +965,6 @@ class EditActivity : BaseCropActivity() {
                 val quality = if (isCropCommit) 100 else 90
                 bitmap.compress(getCompressionFormatFromUri(uri), quality, out)
                 out.flush()
-                writeExif(oldExif, uri)
 
                 runOnUiThread {
                     if (isCropCommit) {
