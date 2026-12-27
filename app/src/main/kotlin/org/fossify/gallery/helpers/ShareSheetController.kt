@@ -238,6 +238,7 @@ class ShareSheetController(
     private fun setupPrivacyPanel() {
         binding.sharePrivacyPanel.backgroundTintList = ColorStateList.valueOf(panelColor)
         binding.sharePrivacyAccept.backgroundTintList = ColorStateList.valueOf(primaryColor)
+        stylePrivacySwitchesMonochrome()
         binding.sharePrivacyLocationSwitch.isChecked = activity.config.shareStripLocation
         binding.sharePrivacyMetadataSwitch.isChecked = activity.config.shareStripMetadata
         binding.sharePrivacyLocationSwitch.setOnCheckedChangeListener { _, checked ->
@@ -259,6 +260,23 @@ class ShareSheetController(
             hidePrivacyPanel()
             dismiss(animated = false)
             activity.startActivity(Intent(activity, SettingsActivity::class.java))
+        }
+    }
+
+    private fun stylePrivacySwitchesMonochrome() {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val thumbColors = ColorStateList(states, intArrayOf(Color.BLACK, Color.WHITE))
+        val trackColors = ColorStateList(states, intArrayOf(Color.WHITE, Color.DKGRAY))
+        listOf(
+            binding.sharePrivacyLocationSwitch,
+            binding.sharePrivacyMetadataSwitch
+        ).forEach { switchView ->
+            switchView.setShowCheckmark(false)
+            switchView.setThumbTintList(thumbColors)
+            switchView.setTrackTintList(trackColors)
         }
     }
 
