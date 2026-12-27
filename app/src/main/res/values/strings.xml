@@ -309,7 +309,7 @@
     <string name="privacy_more_options_settings">Go to Gallery &gt; Settings to see more options</string>
     <string name="share_sheet_accept">Accept</string>
     <string name="share_sheet_preparing">Preparing files…</string>
-    <string name="share_privacy_unsupported_warning">Some items could not be cleaned and will be shared as-is</string>
+    <string name="share_privacy_unsupported_confirmation">Some items could not be cleaned and still contain their original location or metadata. Do you want to share them anyway?</string>
     <string name="share_privacy_prepare_failed">Could not prepare files for sharing</string>
     <plurals name="share_sheet_items_selected">
         <item quantity="one">%d item selected</item>

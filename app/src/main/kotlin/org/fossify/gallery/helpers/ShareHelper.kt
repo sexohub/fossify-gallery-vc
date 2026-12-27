@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.extensions.getFinalUriFromPath
 import org.fossify.commons.extensions.getMimeType
 import org.fossify.commons.extensions.getUriMimeType
@@ -159,10 +160,18 @@ object ShareHelper {
                 }
 
                 if (prepared.hasUnsupportedItems) {
-                    activity.toast(R.string.share_privacy_unsupported_warning)
+                    showUnsupportedConfirmation(
+                        activity = activity,
+                        onConfirm = {
+                            val launched = launchPreparedShare(activity, prepared, target)
+                            onFinished(launched)
+                        },
+                        onCancel = { onFinished(false) }
+                    )
+                } else {
+                    val launched = launchPreparedShare(activity, prepared, target)
+                    onFinished(launched)
                 }
-                val launched = launchPreparedShare(activity, prepared, target)
-                onFinished(launched)
             }
         }
     }
@@ -197,13 +206,54 @@ object ShareHelper {
             return null
         }
 
+        val sanitizedPaths = files.map { it.file.absolutePath }
         val mimeType = if (uris.size > 1) {
-            paths.getMimeType()
+            sanitizedPaths.getMimeType()
         } else {
-            activity.getUriMimeType(files.first().file.absolutePath, uris.first())
+            activity.getUriMimeType(sanitizedPaths.first(), uris.first())
         }.normalizeMimeTypeForSharing()
 
         return PreparedShare(uris, mimeType, hasUnsupportedItems)
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun showUnsupportedConfirmation(
+        activity: Activity,
+        onConfirm: () -> Unit,
+        onCancel: () -> Unit
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            onCancel()
+            return
+        }
+        var handled = false
+        val finish = { action: () -> Unit ->
+            if (!handled) {
+                handled = true
+                action()
+            }
+        }
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.privacy_protection)
+            .setMessage(R.string.share_privacy_unsupported_confirmation)
+            .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
+                finish(onConfirm)
+            }
+            .setNegativeButton(org.fossify.commons.R.string.no) { _, _ ->
+                finish(onCancel)
+            }
+            .setOnCancelListener {
+                finish(onCancel)
+            }
+            .create()
+        dialog.setOnDismissListener {
+            finish(onCancel)
+        }
+        try {
+            dialog.show()
+        } catch (e: Exception) {
+            finish(onCancel)
+        }
     }
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")

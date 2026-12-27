@@ -16,7 +16,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
-import java.lang.reflect.Modifier
 
 @Suppress("TooManyFunctions")
 object PrivacyShareSanitizer {
@@ -32,18 +31,6 @@ object PrivacyShareSanitizer {
         0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     )
     private val PNG_METADATA_CHUNKS = setOf("tEXt", "zTXt", "iTXt", "eXIf", "tIME")
-    private val exifTags: List<String> by lazy {
-        ExifInterface::class.java.fields.mapNotNull { field ->
-            if (!Modifier.isStatic(field.modifiers) || !field.name.startsWith("TAG_")) {
-                return@mapNotNull null
-            }
-            if (field.type != String::class.java) {
-                return@mapNotNull null
-            }
-            field.get(null) as? String
-        }.distinct()
-    }
-
     data class SanitizedFile(
         val file: File,
         val originalPath: String,
@@ -85,7 +72,7 @@ object PrivacyShareSanitizer {
             val source = File(path)
             val sanitized = try {
                 if (source.isFile) {
-                    sanitizeFile(source, sessionDir, index, stripMetadata)
+                    sanitizeFile(source, sessionDir, index, stripLocation, stripMetadata)
                 } else {
                     null
                 }
@@ -107,6 +94,7 @@ object PrivacyShareSanitizer {
         source: File,
         sessionDir: File,
         index: Int,
+        stripLocation: Boolean,
         stripMetadata: Boolean
     ): File? {
         val itemDir = File(sessionDir, "item_$index")
@@ -120,7 +108,7 @@ object PrivacyShareSanitizer {
             sanitizeVideo(source, output)
         } else {
             val output = File(itemDir, source.name.ifEmpty { "shared_$index" })
-            sanitizeImage(source, output, stripMetadata)
+            sanitizeImage(source, output, stripLocation, stripMetadata)
         }
     }
 
@@ -139,6 +127,7 @@ object PrivacyShareSanitizer {
     private fun sanitizeImage(
         source: File,
         output: File,
+        stripLocation: Boolean,
         stripMetadata: Boolean
     ): File? {
         if (source.extension.equals("png", ignoreCase = true) && stripMetadata) {
@@ -154,24 +143,25 @@ object PrivacyShareSanitizer {
         )
         val colorSpace = exif.getAttribute(ExifInterface.TAG_COLOR_SPACE)
 
-        if (stripMetadata) {
-            for (tag in exifTags) {
-                if (tag != ExifInterface.TAG_ORIENTATION && tag != ExifInterface.TAG_COLOR_SPACE) {
-                    exif.setAttribute(tag, null)
-                }
+        val tagsToClear = when {
+            stripMetadata -> ALL_EXIF_TAGS
+            stripLocation -> LOCATION_EXIF_TAGS
+            else -> emptyList()
+        }
+        for (tag in tagsToClear) {
+            if (tag != ExifInterface.TAG_ORIENTATION && tag != ExifInterface.TAG_COLOR_SPACE) {
+                exif.setAttribute(tag, null)
             }
+        }
+        if (stripMetadata) {
             exif.setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
             if (colorSpace != null) {
                 exif.setAttribute(ExifInterface.TAG_COLOR_SPACE, colorSpace)
             }
-        } else {
-            for (tag in exifTags) {
-                if (tag.startsWith("GPS") || tag == ExifInterface.TAG_XMP) {
-                    exif.setAttribute(tag, null)
-                }
-            }
         }
-        exif.saveAttributes()
+        if (tagsToClear.isNotEmpty()) {
+            exif.saveAttributes()
+        }
         return output
     }
 
