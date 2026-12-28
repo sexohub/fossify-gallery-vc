@@ -2,6 +2,8 @@
 <resources>
     <!-- Pitch black default background (OLED-friendly), still overridable in Theme & colors -->
     <color name="theme_dark_background_color">#FF000000</color>
+    <!-- Default app icon color, still customizable in Customize colors -->
+    <color name="default_app_icon_color">#FF000000</color>
 
     <color name="crop_image_view_background">#BB000000</color>
     <color name="circle_black_background">#66000000</color>
